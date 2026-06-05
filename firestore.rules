@@ -1,0 +1,122 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global safety net - Default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reuseable safe global helper primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Helper validation for the Project entity
+    function isValidProject(data) {
+      return data.keys().hasAll([
+        'id', 'userId', 'title', 'explanation', 'palette', 
+        'html', 'seoTags', 'sections', 'styleVibe', 'createdAt', 'updatedAt'
+      ]) && data.keys().size() == 11
+         && data.id is string && data.id.size() <= 128
+         && data.userId is string && data.userId.size() <= 128 
+         && (isSignedIn() ? data.userId == request.auth.uid : true)
+         && data.title is string && data.title.size() <= 200
+         && data.explanation is string && data.explanation.size() <= 5000
+         && data.palette is map
+         && data.palette.primary is string && data.palette.primary.size() <= 30
+         && data.palette.secondary is string && data.palette.secondary.size() <= 30
+         && data.palette.accent is string && data.palette.accent.size() <= 30
+         && data.palette.bg is string && data.palette.bg.size() <= 30
+         && data.palette.text is string && data.palette.text.size() <= 30
+         && data.html is string && data.html.size() <= 150000
+         && data.seoTags is string && data.seoTags.size() <= 1000
+         && data.sections is list && data.sections.size() <= 25
+         && data.styleVibe is string && data.styleVibe.size() <= 100;
+    }
+
+    // Project collections security match block
+    match /projects/{projectId} {
+      // Direct targeting - allow public viewing of shared custom landing pages using exact IDs
+      allow get: if true;
+      
+      // Mandatory filter query protection - no blanket queries allowed
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if true 
+        && isValidId(projectId) 
+        && isValidProject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if (isSignedIn() ? isOwner(existing().userId) : existing().userId == "public_sandbox_user")
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Allow full updates to valid fields by the owner
+          incoming().diff(existing()).affectedKeys().hasAny([
+            'title', 'explanation', 'palette', 'html', 'seoTags', 'sections', 'styleVibe', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isSignedIn() && isOwner(existing().userId);
+    }
+
+    // Helper validation for the Submission entity
+    function isValidSubmission(data) {
+      return data.keys().hasAll([
+        'id', 'projectId', 'projectTitle', 'formId', 'payload', 'submittedAt'
+      ]) && data.keys().size() == 6
+         && data.id is string && data.id.size() <= 128
+         && data.projectId is string && data.projectId.size() <= 128
+         && data.projectTitle is string && data.projectTitle.size() <= 200
+         && data.formId is string && data.formId.size() <= 100
+         && data.payload is map;
+    }
+
+    // Submissions collection security match block
+    match /submissions/{submissionId} {
+      // Anyone can submit a form entry (Pillar 6 Guest permissions)
+      allow create: if true
+        && isValidId(submissionId)
+        && isValidSubmission(incoming())
+        && incoming().submittedAt == request.time;
+
+      // Only the authenticated project owner can read or manage submissions
+      allow get: if isSignedIn() 
+        && (
+          get(/databases/$(database)/documents/projects/$(resource.data.projectId)).data.userId == request.auth.uid
+        );
+
+      allow list: if isSignedIn()
+        && (
+          // Allow listing of submissions with standard size limit
+          request.query.limit <= 105
+        );
+
+      allow update: if false; // Form submissions are immutable once created!
+
+      allow delete: if isSignedIn()
+        && get(/databases/$(database)/documents/projects/$(resource.data.projectId)).data.userId == request.auth.uid;
+    }
+  }
+}

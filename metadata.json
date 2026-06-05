@@ -1,0 +1,6 @@
+{
+  "name": "Santoshi AI",
+  "description": "Sleek Web Design Copilot to draft, design, and preview single-page layouts in real-time.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

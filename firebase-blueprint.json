@@ -1,0 +1,53 @@
+{
+  "entities": {
+    "project": {
+      "title": "Generated Website Project",
+      "description": "A high fidelity generated single page web design project.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique project identifier." },
+        "userId": { "type": "string", "description": "The UID of the owning authenticated Google user." },
+        "title": { "type": "string", "description": "Title of the website." },
+        "explanation": { "type": "string", "description": "AI explanation of visual tokens." },
+        "palette": {
+          "type": "object",
+          "description": "Hex codes palette map."
+        },
+        "html": { "type": "string", "description": "Raw responsive HTML layout block." },
+        "seoTags": { "type": "string", "description": "Comma separated CSV SEO keywords." },
+        "sections": {
+          "type": "array",
+          "description": "Component blocks loaded within the markup."
+        },
+        "styleVibe": { "type": "string", "description": "Aesthetic tone name selected." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of project creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Timestamp of project update." }
+      },
+      "required": ["id", "userId", "title", "explanation", "palette", "html", "seoTags", "sections", "styleVibe", "createdAt", "updatedAt"]
+    },
+    "submission": {
+      "title": "Form Submission",
+      "description": "Form data submitted by end-users on a published website.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique submission identifier." },
+        "projectId": { "type": "string", "description": "ID of the associated project." },
+        "projectTitle": { "type": "string", "description": "Title of the associated project." },
+        "formId": { "type": "string", "description": "ID of the form that was submitted." },
+        "payload": { "type": "object", "description": "Key-value pair representation of form inputs." },
+        "submittedAt": { "type": "string", "format": "date-time", "description": "Timestamp of the submission." }
+      },
+      "required": ["id", "projectId", "projectTitle", "formId", "payload", "submittedAt"]
+    }
+  },
+  "firestore": {
+    "/projects/{projectId}": {
+      "schema": "project",
+      "description": "Collection storing a user's bespoke generated web designs."
+    },
+    "/submissions/{submissionId}": {
+      "schema": "submission",
+      "description": "Collection storing public form entries submitted on live dynamic pages."
+    }
+  }
+}
