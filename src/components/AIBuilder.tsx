@@ -260,6 +260,7 @@ export default function AIBuilder({
   const [isCloudLoading, setIsCloudLoading] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "success" | "error">("idle");
   const [cloudError, setCloudError] = useState<string | null>(null);
+  const [generationError, setGenerationError] = useState<string | null>(null);
 
   // Left sidebar project selection listener
   useEffect(() => {
@@ -403,6 +404,7 @@ export default function AIBuilder({
     if (!prompt.trim()) return;
 
     setIsGenerating(true);
+    setGenerationError(null);
     setDeploymentStatus("idle");
     setPublishStatus("idle");
     setPublishedUrl("");
@@ -452,6 +454,7 @@ export default function AIBuilder({
       }
     } catch (err: any) {
       console.warn("Website synthesis sandbox fallback mode activated:", err.message);
+      setGenerationError(err.message || "An unexpected error occurred during website synthesis.");
       // Fallback to high quality prefilled templates if key is missing or system limits reached
       const presetMatches = Object.keys(PREGENERATED_WEBSITES);
       const randomPreset = PREGENERATED_WEBSITES[selectedPreset] || PREGENERATED_WEBSITES[presetMatches[0]];
@@ -866,6 +869,21 @@ export default function AIBuilder({
                 )}
               </button>
             </form>
+
+            {generationError && (
+              <div className="bg-red-50 border border-red-200/80 p-3.5 rounded-xl flex items-start gap-2.5 text-xs text-red-800">
+                <AlertCircle className="w-4 h-4 shrink-0 text-red-600 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-semibold">Generation Error Detected</p>
+                  <p className="text-[10px] text-red-700 leading-normal">
+                    {generationError}
+                  </p>
+                  <p className="text-[10px] text-stone-500 font-mono">
+                    Santoshi AI automatically activated the offline sandbox backup with stylistic templates.
+                  </p>
+                </div>
+              </div>
+            )}
 
             {isGenerating && (
               <div className="border border-stone-200 rounded-xl p-3.5 bg-stone-50 font-mono text-[10px] text-stone-500 space-y-1.5">

@@ -103,12 +103,61 @@ Design Requirements:
       }
     });
 
-    const websiteJson = JSON.parse(response.text || "{}");
+    let rawText = (response.text || "").trim();
+    if (rawText.startsWith("```")) {
+      rawText = rawText.replace(/^```[a-zA-Z0-9]*\n/, "").replace(/\n```$/, "").trim();
+    }
+    const websiteJson = JSON.parse(rawText || "{}");
     res.json(websiteJson);
 
   } catch (err: any) {
     console.error("Gemini live generation pipeline failure:", err);
     res.status(500).json({ error: err.message || "An unexpected error occurred during page synthesis." });
+  }
+});
+
+// Cognitive chat message proxy endpoint
+app.post("/api/chat/message", async (req, res) => {
+  try {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.status(400).json({ 
+        error: "Gemini API Key is not configured. Please add GEMINI_API_KEY in the Settings > Secrets menu." 
+      });
+    }
+
+    const { messages } = req.body;
+    if (!messages || !Array.isArray(messages)) {
+      return res.status(400).json({ error: "Please provide a valid conversation messages array." });
+    }
+
+    const ai = new GoogleGenAI({
+      apiKey: apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        }
+      }
+    });
+
+    // Translate standard messages to GoogleGenAI multi-turn dialog context format
+    const contents = messages.map((m: any) => ({
+      role: m.role === "assistant" ? "model" : m.role === "system" ? "user" : m.role,
+      parts: [{ text: m.content || "" }]
+    }));
+
+    const chatResponse = await ai.models.generateContent({
+      model: "gemini-3.5-flash",
+      contents,
+      config: {
+        systemInstruction: "You are Santoshi AI, an advanced AI senior front-end software architect and UI/UX expert. Provide highly detailed, authoritative, extremely clean, professional markdown guides on code configurations, React layouts, or Tailwind architectures.",
+      }
+    });
+
+    res.json({ message: chatResponse.text || "I was unable to formulate a cognitive response. Let's draft a new design strategy." });
+  } catch (err: any) {
+    console.error("Cognitive chat pipeline failure:", err);
+    res.status(500).json({ error: err.message || "An unexpected cognitive server error occurred during communication." });
   }
 });
 
